@@ -1,0 +1,40 @@
+{
+  "title": "Giant E-bike",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Add a Giant e-bike",
+        "description": "Read bike telemetry through Home Assistant Bluetooth. The bike may be asleep during setup. Experimental Giant telemetry uses session and riding-data requests derived from RideControl; support must be verified on your bike.",
+        "data": {
+          "address": "Device Bluetooth address",
+          "name": "Device name",
+          "source": "Bluetooth source address (optional)",
+          "poll_interval": "Polling interval (seconds)",
+          "proprietary": "Enable experimental Giant telemetry"
+        }
+      }
+    },
+    "error": {
+      "invalid_address": "Enter a Bluetooth address such as AA:BB:CC:DD:EE:FF.",
+      "invalid_source": "Enter a valid Bluetooth source address or leave it empty."
+    },
+    "abort": {
+      "already_configured": "This device is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Battery connection",
+        "data": {
+          "source": "Bluetooth source address (optional)",
+          "poll_interval": "Polling interval (seconds)",
+          "proprietary": "Enable experimental Giant telemetry"
+        }
+      }
+    },
+    "error": {
+      "invalid_source": "Enter a valid Bluetooth source address or leave it empty."
+    }
+  }
+}

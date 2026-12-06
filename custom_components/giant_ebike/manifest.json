@@ -1,0 +1,24 @@
+{
+  "domain": "giant_ebike",
+  "name": "Giant E-bike",
+  "version": "0.1.0",
+  "config_flow": true,
+  "dependencies": [
+    "bluetooth",
+    "ble_battery"
+  ],
+  "requirements": [],
+  "iot_class": "local_polling",
+  "integration_type": "device",
+  "bluetooth": [
+    {
+      "service_uuid": "4d500001-4745-5630-3031-e50e24dcca9e",
+      "connectable": true
+    }
+  ],
+  "codeowners": [
+    "@EionRobb"
+  ],
+  "documentation": "https://github.com/EionRobb/giant-ebike-homeassistant",
+  "issue_tracker": "https://github.com/EionRobb/giant-ebike-homeassistant/issues"
+}
