@@ -41,6 +41,10 @@ class SessionTests(unittest.IsolatedAsyncioTestCase):
             callback = callbacks[coordinator_module.NOTIFY]
             if packet == coordinator_module.command("connect"):
                 callback(None, bytes.fromhex("fc21ceee95f761c810f874529aa7563182230102"))
+            elif packet == coordinator_module.command("read_speed_profile"):
+                callback(None, bytes.fromhex("fc216cc155e14187ce7e53a7f7924966359d05a1"))
+            elif packet == coordinator_module.command("read_motor_speed_limit"):
+                callback(None, bytes.fromhex("fc2116dcf36927204c7a522a5444a6b39e8702da"))
             elif packet == coordinator_module.command("fitness"):
                 callback(None, bytes.fromhex("fc214313517c76e3dd8bd3120f4b71e1c14d01fb"))
             elif packet == coordinator_module.command("reporting_on"):
@@ -62,9 +66,13 @@ class SessionTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["gev_status"], "telemetry_received")
         self.assertEqual(result["battery_percent"], 69)
         self.assertEqual(result["speed_kmh"], 0)
+        self.assertEqual(result["motor_speed_limit_kmh"], 45)
+        self.assertEqual(result["speed_profile_start_kmh"], 42)
+        self.assertEqual(result["speed_profile_end_kmh"], 45)
+        self.assertEqual(result["speed_profile_flags"], 0)
         self.assertEqual([call.args[1] for call in client.write_gatt_char.await_args_list],
             [coordinator_module.command(name) for name in
-             ("connect", "fitness", "reporting_on", "riding", "reporting_off", "disconnect")])
+             ("connect", "read_speed_profile", "read_motor_speed_limit", "fitness", "reporting_on", "riding", "reporting_off", "disconnect")])
 
     async def test_unacknowledged_gev_keeps_battery_and_drops_previous_telemetry(self):
         entry = SimpleNamespace(data={"address": "AA", "proprietary": True}, options={}, title="bike")

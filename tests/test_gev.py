@@ -7,7 +7,7 @@ sys.path.insert(0, str(Path(__file__).parents[1] / 'custom_components' / 'giant_
 
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
-from gev import KEYS, KEY_ZERO, battery_percent, command, decode_ack, decode_telemetry
+from gev import KEYS, KEY_ZERO, battery_percent, command, decode_ack, decode_telemetry, decode_speed_settings
 
 
 class CodecTests(unittest.TestCase):
@@ -31,7 +31,8 @@ class CodecTests(unittest.TestCase):
             decode_ack(body + bytes([checksum]))
 
     def test_command_layout_and_plaintext(self):
-        for name, opcode in (("connect", 2), ("riding", 27), ("disconnect", 33)):
+        for name, opcode in (("connect", 2), ("riding", 27), ("disconnect", 33),
+                             ("read_speed_profile", 0xC0), ("read_motor_speed_limit", 0xC2)):
             packet = command(name)
             self.assertEqual(len(packet), 20)
             self.assertEqual(packet[:2], b"\xfb\x21")
@@ -105,8 +106,33 @@ class CodecTests(unittest.TestCase):
                 battery_percent(value)
 
     def test_control_commands_are_not_exposed(self):
-        with self.assertRaises(KeyError):
-            command("power")
+        for name in ("power", "set_speed_profile", "set_motor_speed_limit"):
+            with self.assertRaises(KeyError):
+                command(name)
+
+    def test_captured_speed_readback_and_corruption(self):
+        profile = bytes.fromhex("fc216cc155e14187ce7e53a7f7924966359d05a1")
+        motor = bytes.fromhex("fc2116dcf36927204c7a522a5444a6b39e8702da")
+        self.assertEqual(decode_speed_settings(profile), {
+            "speed_profile_flags": 0, "speed_profile_start_kmh": 42.0,
+            "speed_profile_end_kmh": 45.0})
+        self.assertEqual(decode_speed_settings(motor), {"motor_speed_limit_kmh": 45.0})
+        self.assertIsNone(decode_ack(profile))
+        self.assertIsNone(decode_ack(motor))
+        self.assertIsNone(decode_speed_settings(profile[:19]))
+        self.assertIsNone(decode_speed_settings(bytes.fromhex("fc21ceee95f761c810f874529aa7563182230102")))
+        with self.assertRaises(ValueError):
+            decode_speed_settings(profile[:-1] + bytes([profile[-1] ^ 1]))
+
+    def test_speed_response_payload_lengths(self):
+        for opcode, length in ((0xC0, 4), (0xC2, 1)):
+            encoder = Cipher(algorithms.AES(KEY_ZERO), modes.ECB()).encryptor()
+            body = b"\xfc\x21" + encoder.update(bytes([opcode, length]) + bytes(14)) + encoder.finalize() + b"\x00"
+            checksum = 0
+            for byte in body:
+                checksum ^= byte
+            with self.assertRaises(ValueError):
+                decode_speed_settings(body + bytes([checksum]))
 
 
 if __name__ == "__main__":

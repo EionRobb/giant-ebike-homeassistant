@@ -2,6 +2,8 @@
 
 Read your Giant e-bike's battery level, speed, cadence, torque, power and reported distance through Bluetooth. Uses Home Assistant Bluetooth or an active ESPHome Bluetooth proxy.
 
+Read-only diagnostic sensors also show the stored motor speed limit, speed profile thresholds and raw profile flags. These settings do not confirm the actual assistance cutoff.
+
 Tested with the Giant Explore E+1 2023. Available readings depend on your bike; other models may differ. The bike must be switched on and in range.
 
 ## Install
@@ -30,4 +32,4 @@ Switch on the bike and close RideControl, then enter:
 
 Use **Refresh Giant telemetry** for an immediate reading. Connection, polling and telemetry settings can be changed from the integration's options.
 
-Readings become unavailable when the bike switches off. Cadence and power need pedalling to change. Reported distance has not been confirmed as the bike's lifetime odometer.
+When the bike switches off or goes out of range, its last successful readings and read times stay unchanged. Cadence and power need pedalling to change. Reported distance has not been confirmed as the bike's lifetime odometer.

@@ -6,7 +6,7 @@ from homeassistant.util import dt as dt_util
 from custom_components.ble_battery.coordinator import BatteryCoordinator
 from custom_components.ble_battery.transport import connect_device
 from custom_components.ble_battery.protocol import decode_battery
-from .gev import WRITE, NOTIFY, command, decode_ack, decode_telemetry
+from .gev import WRITE, NOTIFY, command, decode_ack, decode_telemetry, decode_speed_settings
 from .standard import decode_csc, cadence, decode_power
 
 
@@ -35,6 +35,8 @@ class GiantCoordinator(BatteryCoordinator):
                 packet = bytes(raw)
                 if (ack := decode_ack(packet)) is not None:
                     acknowledgements[ack[0]] = ack[1]
+                if (settings := decode_speed_settings(packet)) is not None:
+                    values.update(settings)
                 if (data := decode_telemetry(packet)) is not None:
                     values.update(data)
                     values["gev_status"] = "telemetry_received"
@@ -85,7 +87,7 @@ class GiantCoordinator(BatteryCoordinator):
                         if self.proprietary and client.services.get_characteristic(NOTIFY) and client.services.get_characteristic(WRITE):
                             values["gev_status"] = "awaiting_ack"
                             try:
-                                async with asyncio.timeout(12):
+                                async with asyncio.timeout(16):
                                     await client.start_notify(NOTIFY, gev_notification)
                                     stops.append(NOTIFY)
                                     session_started = True
@@ -96,6 +98,13 @@ class GiantCoordinator(BatteryCoordinator):
                                         await asyncio.sleep(0.1)
                                     if acknowledgements.get(2):
                                         values["gev_status"] = "session_connected"
+                                        for request, field in (("read_speed_profile", "speed_profile_flags"),
+                                                               ("read_motor_speed_limit", "motor_speed_limit_kmh")):
+                                            await client.write_gatt_char(WRITE, command(request), response=True)
+                                            for _ in range(20):
+                                                if field in values:
+                                                    break
+                                                await asyncio.sleep(0.1)
                                         await client.write_gatt_char(WRITE, command("fitness"), response=True)
                                         for _ in range(30):
                                             if 0x1A in acknowledgements:

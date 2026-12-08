@@ -3,6 +3,7 @@ from homeassistant.components.sensor import SensorEntity, SensorDeviceClass, Sen
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.helpers.device_registry import CONNECTION_BLUETOOTH, DeviceInfo
 from homeassistant.const import EntityCategory
+from custom_components.ble_battery.sensor import LastReadingSensor
 
 # key, visible name, unit, device class, diagnostic
 FIELDS = [
@@ -15,6 +16,10 @@ FIELDS = [
     ("torque_nm", "Giant torque", "N·m", None, False),
     ("power_w", "Giant power", "W", SensorDeviceClass.POWER, False),
     ("distance_km", "Giant reported distance", "km", SensorDeviceClass.DISTANCE, False),
+    ("motor_speed_limit_kmh", "Giant motor speed limit", "km/h", SensorDeviceClass.SPEED, True),
+    ("speed_profile_start_kmh", "Giant speed profile start", "km/h", SensorDeviceClass.SPEED, True),
+    ("speed_profile_end_kmh", "Giant speed profile end", "km/h", SensorDeviceClass.SPEED, True),
+    ("speed_profile_flags", "Giant speed profile flags", None, None, True),
     ("wheel_revolutions", "Wheel revolutions", None, None, True),
     ("crank_revolutions", "Crank revolutions", None, None, True),
     ("status_raw", "Giant status code", None, None, True),
@@ -31,12 +36,12 @@ async def async_setup_entry(hass, entry, async_add_entities):
     async_add_entities(GiantSensor(entry, field) for field in FIELDS)
 
 
-class GiantSensor(CoordinatorEntity, SensorEntity):
+class GiantSensor(LastReadingSensor):
     _attr_has_entity_name = True
 
     def __init__(self, entry, field):
-        super().__init__(entry.runtime_data)
         self.key, self._attr_name, self._attr_native_unit_of_measurement, self._attr_device_class, diagnostic = field
+        super().__init__(entry.runtime_data, self.key)
         self._attr_unique_id = f"giant_ebike_{self.coordinator.address}_{self.key}"
         self._attr_device_info = DeviceInfo(connections={(CONNECTION_BLUETOOTH, self.coordinator.address)},
                                           name=entry.title, manufacturer="Giant")
@@ -45,20 +50,3 @@ class GiantSensor(CoordinatorEntity, SensorEntity):
         if diagnostic:
             self._attr_entity_category = EntityCategory.DIAGNOSTIC
 
-    @property
-    def available(self):
-        return super().available and self.key in (self.coordinator.data or {})
-
-    @property
-    def native_value(self):
-        return (self.coordinator.data or {}).get(self.key)
-
-    @property
-    def extra_state_attributes(self):
-        values = {"last_successful_read": self.coordinator.last_success,
-                  "bluetooth_source": self.coordinator.source or "automatic"}
-        if self.key == "gev_status":
-            for key in ("gev_packet", "gev_error"):
-                if key in (self.coordinator.data or {}):
-                    values[key] = self.coordinator.data[key]
-        return values

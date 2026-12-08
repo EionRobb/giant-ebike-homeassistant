@@ -36,7 +36,8 @@ KEYS = tuple(bytes.fromhex(key) for key in (
     "e7c22e96b074719ccf19161c694179f0",
     "96b5f68aabdfe4b87d6e656751cdf39e",
 ))
-COMMANDS = {"connect": 0x02, "riding": 0x1B, "disconnect": 0x21}
+COMMANDS = {"connect": 0x02, "riding": 0x1B, "disconnect": 0x21,
+            "read_speed_profile": 0xC0, "read_motor_speed_limit": 0xC2}
 
 
 def command(name: str) -> bytes:
@@ -51,8 +52,8 @@ def command(name: str) -> bytes:
     return body + bytes([reduce(xor, body, 0)])
 
 
-def decode_ack(packet: bytes) -> tuple[int, bool] | None:
-    """Decode a command acknowledgement, matching D9/e.java.
+def _decode_response(packet: bytes) -> bytes | None:
+    """Decrypt an FC21 response using its explicit response key.
 
     Use the explicit response key index; reject indices outside the APK table.
     """
@@ -64,7 +65,35 @@ def decode_ack(packet: bytes) -> tuple[int, bool] | None:
         raise ValueError(f"Unsupported acknowledgement key index: {packet[18]}")
     decryptor = Cipher(algorithms.AES(KEYS[packet[18]]), modes.ECB()).decryptor()
     plain = decryptor.update(packet[2:18]) + decryptor.finalize()
+    return plain
+
+
+def decode_ack(packet: bytes) -> tuple[int, bool] | None:
+    """Decode session acknowledgements; settings responses contain data instead."""
+    plain = _decode_response(packet)
+    if plain is None or plain[0] in (0xC0, 0xC2):
+        return None
     return plain[0], plain[2] == 1
+
+
+def decode_speed_settings(packet: bytes) -> dict | None:
+    """Read stored settings, without inferring the actual assist cutoff or flag meaning."""
+    plain = _decode_response(packet)
+    if plain is None:
+        return None
+    if plain[0] == 0xC0:
+        if plain[1] != 5:
+            raise ValueError("Invalid speed profile length")
+        return {
+            "speed_profile_flags": plain[2],
+            "speed_profile_start_kmh": int.from_bytes(plain[3:5], "little") / 10,
+            "speed_profile_end_kmh": int.from_bytes(plain[5:7], "little") / 10,
+        }
+    if plain[0] == 0xC2:
+        if plain[1] != 2:
+            raise ValueError("Invalid motor speed limit length")
+        return {"motor_speed_limit_kmh": int.from_bytes(plain[2:4], "little") / 100}
+    return None
 
 
 def battery_percent(value: bytes) -> int:
